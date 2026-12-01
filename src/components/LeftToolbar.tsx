@@ -1,17 +1,23 @@
 import {
   Axe,
+  Beer,
+  CloudSnow,
+  Dog,
   Flame,
+  HeartPulse,
   Home,
+  MessageSquareWarning,
   MousePointer,
+  Package,
   Pickaxe,
   Shield,
   Sparkles,
   Sprout,
+  TowerControl,
   Warehouse,
+  Wheat,
   Wrench,
-  CloudSnow,
-  MessageSquareWarning,
-  Dog,
+  Waves,
 } from 'lucide-react';
 import { DesignationType, StructureType } from '../types/world';
 import { STRUCTURE_COSTS } from '../engine/simulation';
@@ -35,23 +41,30 @@ export function LeftToolbar({
     { id: 'select', label: 'Inspect', icon: MousePointer },
     { id: 'chop', label: 'Chop', icon: Axe },
     { id: 'forage', label: 'Forage', icon: Sprout },
+    { id: 'farm', label: 'Farm', icon: Wheat },
     { id: 'mine', label: 'Quarry', icon: Pickaxe },
   ];
 
   const structures: { id: StructureType; icon: typeof Home }[] = [
     { id: 'campfire', icon: Flame },
+    { id: 'stockpile', icon: Package },
     { id: 'hut', icon: Home },
     { id: 'granary', icon: Warehouse },
     { id: 'workshop', icon: Wrench },
+    { id: 'infirmary', icon: HeartPulse },
     { id: 'shrine', icon: Sparkles },
+    { id: 'bridge', icon: Waves },
     { id: 'palisade', icon: Shield },
+    { id: 'stone_house', icon: Home },
+    { id: 'watchtower', icon: TowerControl },
+    { id: 'tavern', icon: Beer },
   ];
 
   return (
-    <aside className="w-44 bg-stone-900 border-r border-stone-800 p-2.5 flex flex-col gap-3 text-xs overflow-y-auto shrink-0">
+    <aside className="w-48 bg-stone-900 border-r border-stone-800 p-2.5 flex flex-col gap-3 text-xs overflow-y-auto shrink-0">
       <div>
         <div className="text-[10px] font-bold uppercase tracking-wider text-stone-500 mb-1.5 px-1">
-          Orders
+          Orders (Drag Box)
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {designations.map((d) => {
@@ -79,7 +92,7 @@ export function LeftToolbar({
         <div className="text-[10px] font-bold uppercase tracking-wider text-stone-500 mb-1.5 px-1">
           Build Structures
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1">
           {structures.map((s) => {
             const Icon = s.icon;
             const cost = STRUCTURE_COSTS[s.id];
@@ -88,18 +101,18 @@ export function LeftToolbar({
               <button
                 key={s.id}
                 onClick={() => setActiveTool(s.id)}
-                className={`flex items-center justify-between p-2 rounded border text-left transition ${
+                className={`flex items-center justify-between p-1.5 rounded border text-left transition ${
                   active
                     ? 'bg-amber-600/20 border-amber-500 text-amber-200'
                     : 'bg-stone-800/60 border-stone-800 text-stone-300 hover:bg-stone-800'
                 }`}
                 title={cost.desc}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 truncate">
                   <Icon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="font-medium">{cost.label}</span>
+                  <span className="font-medium truncate">{cost.label}</span>
                 </div>
-                <span className="text-[10px] text-stone-400 font-mono">
+                <span className="text-[10px] text-stone-400 font-mono shrink-0">
                   {cost.wood}W {cost.stone}S
                 </span>
               </button>

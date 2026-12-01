@@ -14,6 +14,8 @@ const JOBS: { id: JobType; label: string }[] = [
   { id: 'woodcutter', label: 'Woodcutter' },
   { id: 'builder', label: 'Builder' },
   { id: 'hunter', label: 'Hunter' },
+  { id: 'healer', label: 'Healer / Herbalist' },
+  { id: 'soldier', label: 'Soldier / Guard' },
 ];
 
 function WorldviewBar({ left, right, value }: { left: string; right: string; value: number }) {

@@ -1,8 +1,12 @@
-export type JobType = 'forager' | 'woodcutter' | 'builder' | 'hunter';
+export type JobType = 'forager' | 'woodcutter' | 'builder' | 'hunter' | 'healer' | 'soldier';
 
 export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
-
+export type SeasonType = 'Spring' | 'Summer' | 'Autumn' | 'Winter';
 export type WeatherType = 'clear' | 'rain' | 'storm' | 'cold_snap';
+
+export type RealmTier = 'camp' | 'settlement' | 'town' | 'city' | 'kingdom' | 'empire';
+export type ScenarioId = 'wanderers' | 'exiled_nobles' | 'harsh_frost' | 'blood_feud';
+export type ScheduleActivity = 'work' | 'hearth' | 'sleep' | 'free';
 
 export type TileType =
   | 'grass'
@@ -11,17 +15,25 @@ export type TileType =
   | 'water'
   | 'stone'
   | 'fertile'
-  | 'sand';
+  | 'sand'
+  | 'crop';
 
 export type StructureType =
   | 'campfire'
   | 'hut'
+  | 'stone_house'
   | 'granary'
   | 'workshop'
+  | 'infirmary'
   | 'shrine'
-  | 'palisade';
+  | 'tavern'
+  | 'palisade'
+  | 'watchtower'
+  | 'bridge'
+  | 'stockpile'
+  | 'grave';
 
-export type DesignationType = 'chop' | 'forage' | 'mine' | 'hunt';
+export type DesignationType = 'chop' | 'forage' | 'mine' | 'farm';
 
 export type LandmarkType =
   | 'ancient_oak'
@@ -42,26 +54,15 @@ export type PublicReputation =
 export type BondType =
   | 'neutral'
   | 'friend'
+  | 'spouse'
   | 'blood_oath'
-  | 'mentor'
   | 'rival'
   | 'blood_feud';
 
 export type FearType = 'darkness' | 'fire' | 'wolves' | 'isolation';
-
-export type DreamType =
-  | 'grand_hall'
-  | 'elder'
-  | 'master_hunter'
-  | 'sacred_grove';
-
-export type TemperamentType =
-  | 'Stoic'
-  | 'Mercurial'
-  | 'Gentle'
-  | 'Fierce'
-  | 'Curious'
-  | 'Suspicious';
+export type DreamType = 'grand_hall' | 'elder' | 'master_hunter' | 'sacred_grove' | 'dynasty';
+export type TemperamentType = 'Stoic' | 'Mercurial' | 'Gentle' | 'Fierce' | 'Curious' | 'Suspicious';
+export type InjuryType = 'none' | 'wolf_bite' | 'frostbite' | 'marsh_fever';
 
 export type RumorCategory =
   | 'heroism'
@@ -79,14 +80,13 @@ export type LawType =
   | 'banish_hoarders'
   | 'hearth_festival';
 
+export type TownMandate = 'balanced' | 'food_basket' | 'timber_stone' | 'fortress' | 'trade_hub';
+export type PlotType = 'fabricate_rumor' | 'bribe_vassal' | 'assassinate' | 'political_marriage';
+
 export interface Worldview {
-  /** -100 (Tradition) to +100 (Curiosity) */
   traditionVsCuriosity: number;
-  /** -100 (Generosity) to +100 (Ambition) */
   generosityVsAmbition: number;
-  /** -100 (Harmony) to +100 (Courage) */
   harmonyVsCourage: number;
-  /** -100 (Nature) to +100 (Industry) */
   natureVsIndustry: number;
 }
 
@@ -115,8 +115,8 @@ export interface SocialMemory {
 
 export interface Relationship {
   targetId: string;
-  trust: number; // -100 to 100
-  respect: number; // -100 to 100
+  trust: number;
+  respect: number;
   bondType: BondType;
   memories: SocialMemory[];
 }
@@ -134,10 +134,23 @@ export interface Rumor {
   opinionImpact: number;
 }
 
+export interface VillagerTask {
+  id: string;
+  kind: 'forage' | 'chop' | 'mine' | 'build' | 'farm' | 'hunt' | 'heal' | 'haul' | 'craft' | 'rest' | 'warm' | 'eat' | 'hearth' | 'patrol';
+  targetX: number;
+  targetY: number;
+  stage: 'walk' | 'work' | 'haul';
+  lockTicks: number;
+  structureId?: string;
+}
+
 export interface Villager {
   id: string;
   name: string;
   age: number;
+  ageStage: 'youth' | 'adult' | 'elder';
+  parentIds: string[];
+  spouseId: string | null;
   job: JobType;
   temperament: TemperamentType;
   fear: FearType;
@@ -146,36 +159,33 @@ export interface Villager {
   worldview: Worldview;
   appearance: VillagerAppearance;
   keepsakeId: string | null;
+  schedule: ScheduleActivity[]; // length 24
 
-  // Position & Movement
   x: number;
   y: number;
-  targetX: number | null;
-  targetY: number | null;
+  path: { x: number; y: number }[];
+  task: VillagerTask | null;
 
-  // Survival & State
-  health: number; // 0-100
-  hunger: number; // 0-100 (100 = full)
-  energy: number; // 0-100
-  warmth: number; // 0-100
-  spirit: number; // 0-100
+  health: number;
+  hunger: number;
+  energy: number;
+  warmth: number;
+  spirit: number;
+  injury: InjuryType;
   alive: boolean;
   exiled: boolean;
 
-  // Skills (1-20)
   skills: Record<JobType, number>;
-  prestige: number; // Drives leadership / Elder election
+  prestige: number;
   reputation: PublicReputation;
   cliqueId: string | null;
 
-  // Current action
   currentAction: string;
   thoughtBubble: string | null;
   thoughtTimer: number;
   carrying: { type: 'food' | 'wood' | 'stone' | 'herbs'; amount: number } | null;
   actionCooldown: number;
 
-  // Relationships & Knowledge
   relationships: Record<string, Relationship>;
   knownRumorIds: string[];
   lawViolations: number;
@@ -185,10 +195,11 @@ export interface Tile {
   x: number;
   y: number;
   type: TileType;
-  resourceAmount: number; // Trees, berries, stone
+  resourceAmount: number;
   maxResource: number;
+  cropGrowth: number; // 0-100
   designation: DesignationType | null;
-  fertility: number; // 0-100
+  fertility: number;
   landmarkId: string | null;
 }
 
@@ -198,9 +209,9 @@ export interface Structure {
   x: number;
   y: number;
   built: boolean;
-  progress: number; // 0-100
-  integrity: number; // 0-100
-  builderId: string | null;
+  progress: number;
+  integrity: number;
+  label?: string; // e.g. Grave inscription
 }
 
 export interface Landmark {
@@ -209,18 +220,17 @@ export interface Landmark {
   type: LandmarkType;
   x: number;
   y: number;
-  sacredness: number; // 0-100
+  sacredness: number;
   namedBy: string;
 }
 
 export interface Wildlife {
   id: string;
-  kind: 'deer' | 'wolf';
+  kind: 'deer' | 'wolf' | 'raider';
   x: number;
   y: number;
   health: number;
   state: 'wandering' | 'fleeing' | 'hunting';
-  targetId: string | null;
 }
 
 export interface Clique {
@@ -246,10 +256,48 @@ export interface ChronicleEntry {
   id: string;
   day: number;
   timeOfDay: TimeOfDay;
-  type: 'event' | 'rumor' | 'law' | 'politics' | 'ecology' | 'tragedy' | 'milestone';
+  type: 'event' | 'rumor' | 'law' | 'politics' | 'ecology' | 'tragedy' | 'milestone' | 'war';
   title: string;
   text: string;
   involvedIds: string[];
+}
+
+export interface RegionSettlement {
+  id: string;
+  name: string;
+  kind: 'capital' | 'vassal' | 'ai_realm' | 'rebel';
+  x: number; // 0..100 on Empire Map
+  y: number; // 0..100 on Empire Map
+  population: number;
+  governorName: string;
+  governorId: string | null;
+  loyalty: number; // 0..100
+  tributeRate: number; // 0..30 (%)
+  mandate: TownMandate;
+  defense: number;
+  relation: number; // -100..100 for AI realms
+  tradePact: boolean;
+  color: string;
+}
+
+export interface ArmySquad {
+  id: string;
+  name: string;
+  soldiers: number;
+  strength: number;
+  x: number; // Empire Map 0..100
+  y: number;
+  targetSettlementId: string | null;
+  status: 'garrisoned' | 'marching' | 'besieging';
+}
+
+export interface ActivePlot {
+  id: string;
+  type: PlotType;
+  targetSettlementId: string;
+  targetName: string;
+  progress: number; // 0..100
+  successChance: number;
 }
 
 export interface ReplayVillagerSnapshot {
@@ -268,16 +316,18 @@ export interface ReplayVillagerSnapshot {
 export interface ReplayFrame {
   id: string;
   day: number;
+  season: SeasonType;
   timeOfDay: TimeOfDay;
   weather: WeatherType;
   caption: string;
   highlightType: ChronicleEntry['type'];
-  tiles: { type: TileType; resourceAmount: number }[]; // Flattened width*height
+  tiles: { type: TileType; resourceAmount: number }[];
   structures: { type: StructureType; x: number; y: number; built: boolean }[];
   villagers: ReplayVillagerSnapshot[];
   resources: Resources;
   elderName: string | null;
-  activeLawCount: number;
+  realmTier: RealmTier;
+  vassalCount: number;
 }
 
 export interface Resources {
@@ -286,19 +336,28 @@ export interface Resources {
   stone: number;
   herbs: number;
   tools: number;
+  gold: number;
+  weapons: number;
 }
 
 export interface WorldState {
+  seed: string;
+  scenario: ScenarioId;
   width: number;
   height: number;
   day: number;
-  tickInDay: number; // 0..239 (60 ticks per phase)
+  year: number;
+  season: SeasonType;
+  tickInDay: number; // 0..239
+  hour: number; // 0..23
   timeOfDay: TimeOfDay;
   weather: WeatherType;
   villageName: string;
+  realmTier: RealmTier;
+  crownAuthority: number; // 0..100
   elderId: string | null;
-  ecologyHealth: number; // 0-100 (affected by over-chopping/over-hunting)
-  wolfThreat: number; // 0-100
+  ecologyHealth: number;
+  wolfThreat: number;
 
   tiles: Tile[];
   structures: Structure[];
@@ -312,4 +371,10 @@ export interface WorldState {
   chronicle: ChronicleEntry[];
   replayFrames: ReplayFrame[];
   resources: Resources;
+
+  // Empire & Crusader Kings Layer
+  settlements: RegionSettlement[];
+  armies: ArmySquad[];
+  plots: ActivePlot[];
+  pendingVictorySettlementId: string | null;
 }
