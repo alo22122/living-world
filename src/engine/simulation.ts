@@ -45,7 +45,7 @@ export const LAW_CATALOG: Record<LawType, { title: string; description: string }
   },
   hearth_festival: {
     title: 'Dusk Hearth Stories',
-    description: 'Chroniclers & villagers gather at dusk to boost spirit and spread tales.',
+    description: 'Villagers gather around campfires at dusk to boost spirit and spread tales.',
   },
 };
 
@@ -144,7 +144,7 @@ function updateReputation(v: Villager, state: WorldState) {
   else if (hoardCount >= 3) v.reputation = 'Hoarder';
   else if (heroCount >= 3) v.reputation = 'Hero';
   else if (kindCount >= 3) v.reputation = 'Peacemaker';
-  else if (v.job === 'chronicler' && v.prestige >= 35) v.reputation = 'Wise';
+  else if (v.prestige >= 35) v.reputation = 'Wise';
   else if (score <= -25) v.reputation = 'Reckless';
   else if (score >= 20) v.reputation = 'Peacemaker';
 }
@@ -382,6 +382,25 @@ function findNearestTile(
   return best;
 }
 
+function findNearestStructure(
+  state: WorldState,
+  x: number,
+  y: number,
+  type: StructureType
+) {
+  let best = null;
+  let bestD = 9999;
+  for (const s of state.structures) {
+    if (s.type !== type || !s.built) continue;
+    const d = dist(x, y, s.x, s.y);
+    if (d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
 function stepVillager(state: WorldState, v: Villager) {
   if (!v.alive) return;
   if (v.exiled) {
@@ -402,9 +421,13 @@ function stepVillager(state: WorldState, v: Villager) {
   v.hunger = clamp(v.hunger - 0.14, 0, 100);
   v.energy = clamp(v.energy - (state.timeOfDay === 'night' ? 0.12 : 0.1), 0, 100);
 
-  const campfire = state.structures.find((s) => s.type === 'campfire' && s.built);
-  const nearFire = campfire ? dist(v.x, v.y, campfire.x, campfire.y) <= 4.5 : false;
-  const nearHut = state.structures.some((s) => s.type === 'hut' && s.built && dist(v.x, v.y, s.x, s.y) <= 2.5);
+  const campfire = findNearestStructure(state, v.x, v.y, 'campfire');
+  const nearFire = state.structures.some(
+    (s) => s.type === 'campfire' && s.built && dist(v.x, v.y, s.x, s.y) <= 4.5
+  );
+  const nearHut = state.structures.some(
+    (s) => s.type === 'hut' && s.built && dist(v.x, v.y, s.x, s.y) <= 2.5
+  );
 
   const coldDrain = state.weather === 'cold_snap' ? 0.45 : state.timeOfDay === 'night' ? 0.2 : 0.04;
   if (nearFire || nearHut) {
@@ -464,17 +487,19 @@ function stepVillager(state: WorldState, v: Villager) {
   // 2. Urgent Warmth
   if (v.warmth < 28 && campfire) {
     v.currentAction = 'Warming by the hearth';
-    moveToward(v, campfire.x + (Math.random() - 0.5) * 1.5, campfire.y + (Math.random() - 0.5) * 1.5, state);
+    if (dist(v.x, v.y, campfire.x, campfire.y) > 1.8) {
+      moveToward(v, campfire.x, campfire.y, state);
+    }
     return;
   }
 
   // 3. Nighttime / Rest behavior
   const isNightWatch = state.laws.some((l) => l.active && l.type === 'night_watch') && v.job === 'hunter';
   if ((state.timeOfDay === 'night' && !isNightWatch) || v.energy < 22) {
-    const hut = state.structures.find((s) => s.type === 'hut' && s.built);
+    const hut = findNearestStructure(state, v.x, v.y, 'hut');
     const restSpot = hut ?? campfire;
     if (restSpot) {
-      const arrived = moveToward(v, restSpot.x, restSpot.y, state, 0.2);
+      const arrived = dist(v.x, v.y, restSpot.x, restSpot.y) <= (hut ? 1.2 : 1.8) || moveToward(v, restSpot.x, restSpot.y, state, 0.2);
       if (arrived) {
         v.energy = clamp(v.energy + (hut ? 0.9 : 0.55), 0, 100);
         v.currentAction = hut ? 'Sleeping in hut' : 'Resting by campfire';
@@ -486,14 +511,14 @@ function stepVillager(state: WorldState, v: Villager) {
   }
 
   // 4. Dusk Hearth Gathering & Gossip
-  if (state.timeOfDay === 'dusk' && campfire && Math.random() < 0.6) {
-    const arrived = moveToward(v, campfire.x + (Math.random() - 0.5) * 2, campfire.y + (Math.random() - 0.5) * 2, state, 0.22);
+  if (state.timeOfDay === 'dusk' && campfire && Math.random() < 0.75) {
+    const arrived = dist(v.x, v.y, campfire.x, campfire.y) <= 2.2 || moveToward(v, campfire.x, campfire.y, state, 0.22);
     v.currentAction = 'Gathering at the hearth';
     if (arrived) {
       v.spirit = clamp(v.spirit + 0.35, 0, 100);
       // Gossip with a nearby villager
       const listener = state.villagers.find(
-        (o) => o.alive && !o.exiled && o.id !== v.id && dist(v.x, v.y, o.x, o.y) <= 3
+        (o) => o.alive && !o.exiled && o.id !== v.id && dist(v.x, v.y, o.x, o.y) <= 3.5
       );
       if (listener && Math.random() < 0.15) {
         spreadGossip(state, v, listener);
@@ -693,35 +718,10 @@ function stepVillager(state: WorldState, v: Villager) {
     }
   }
 
-  if (v.job === 'chronicler') {
-    const landmark = state.landmarks[state.day % state.landmarks.length];
-    if (landmark && Math.random() < 0.7) {
-      v.currentAction = `Recording lore at ${landmark.name}`;
-      if (moveToward(v, landmark.x, landmark.y, state, 0.2) && v.actionCooldown === 0) {
-        v.prestige += 2;
-        v.skills.chronicler = Math.min(20, v.skills.chronicler + 0.25);
-        v.spirit = clamp(v.spirit + 5, 0, 100);
-        v.actionCooldown = 30;
-        if (v.skills.chronicler >= 13 && v.dream === 'great_chronicle' && !v.dreamFulfilled) {
-          v.dreamFulfilled = true;
-          addChronicle(
-            state,
-            'milestone',
-            `${v.name}'s Great Chronicle`,
-            `${v.name} completed the Great Chronicle of ${state.villageName} at ${landmark.name}.`,
-            [v.id],
-            true
-          );
-        }
-      }
-      return;
-    }
-  }
-
-  // Fallback: patrol / socialize near campfire
+  // Fallback: patrol / socialize near nearest campfire
   v.currentAction = 'Tending camp';
-  if (campfire) {
-    moveToward(v, campfire.x + (Math.random() - 0.5) * 4, campfire.y + (Math.random() - 0.5) * 4, state, 0.14);
+  if (campfire && dist(v.x, v.y, campfire.x, campfire.y) > 2.5) {
+    moveToward(v, campfire.x, campfire.y, state, 0.14);
   }
 }
 
@@ -883,6 +883,42 @@ export function applyTileTool(
     integrity: 100,
     builderId: null,
   });
+}
+
+export function applyToolRect(
+  state: WorldState,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  tool: DesignationType | StructureType
+) {
+  const minX = Math.max(0, Math.min(x1, x2));
+  const maxX = Math.min(state.width - 1, Math.max(x1, x2));
+  const minY = Math.max(0, Math.min(y1, y2));
+  const maxY = Math.min(state.height - 1, Math.max(y1, y2));
+
+  if (tool === 'chop' || tool === 'forage' || tool === 'mine' || tool === 'hunt') {
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const tile = getTile(state, x, y);
+        if (!tile || tile.type === 'water') continue;
+        tile.designation = tool;
+      }
+    }
+    return;
+  }
+
+  // For palisades, allow dragging a line/box; for other structures, place at end tile
+  if (tool === 'palisade') {
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        applyTileTool(state, x, y, 'palisade');
+      }
+    }
+  } else {
+    applyTileTool(state, x2, y2, tool);
+  }
 }
 
 export function toggleVillageLaw(state: WorldState, lawType: LawType) {

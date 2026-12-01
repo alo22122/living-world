@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { generateWorld } from './engine/worldGen';
 import {
-  applyTileTool,
+  applyToolRect,
   assignVillagerJob,
   tickWorld,
   toggleVillageLaw,
@@ -25,6 +26,12 @@ export default function App() {
     stateRef.current.villagers[0]?.id ?? null
   );
   const [hoverTile, setHoverTile] = useState<{ x: number; y: number } | null>(null);
+  const [dragRect, setDragRect] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const isPanningRef = useRef(false);
+  const panStartRef = useRef({ x: 0, y: 0 });
+
   const [showReplay, setShowReplay] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderTickRef = useRef(0);
@@ -49,14 +56,14 @@ export default function App() {
       if (canvas) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          renderWorld(ctx, stateRef.current, selectedVillagerId, hoverTile, renderTickRef.current);
+          renderWorld(ctx, stateRef.current, selectedVillagerId, hoverTile, renderTickRef.current, dragRect);
         }
       }
       rafId = requestAnimationFrame(draw);
     };
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [selectedVillagerId, hoverTile]);
+  }, [selectedVillagerId, hoverTile, dragRect]);
 
   const getTileCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -67,14 +74,23 @@ export default function App() {
     const px = (e.clientX - rect.left) * scaleX;
     const py = (e.clientY - rect.top) * scaleY;
     return {
-      x: Math.floor(px / TILE_SIZE),
-      y: Math.floor(py / TILE_SIZE),
+      x: Math.max(0, Math.min(stateRef.current.width - 1, Math.floor(px / TILE_SIZE))),
+      y: Math.max(0, Math.min(stateRef.current.height - 1, Math.floor(py / TILE_SIZE))),
       exactX: px / TILE_SIZE,
       exactY: py / TILE_SIZE,
     };
   };
 
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    // Middle click, right click, or Alt+left click => Pan
+    if (e.button === 1 || e.button === 2 || (e.button === 0 && e.altKey)) {
+      e.preventDefault();
+      isPanningRef.current = true;
+      panStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+      return;
+    }
+
+    if (e.button !== 0) return;
     const coords = getTileCoords(e);
     if (!coords) return;
 
@@ -84,12 +100,47 @@ export default function App() {
       );
       if (clicked) {
         setSelectedVillagerId(clicked.id);
+      } else {
+        // Drag empty ground in Inspect mode to pan
+        isPanningRef.current = true;
+        panStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
       }
       return;
     }
 
-    applyTileTool(stateRef.current, coords.x, coords.y, activeTool);
-    setUiTick((t) => t + 1);
+    // Start drag-to-square selection for designations & structures
+    setDragRect({ x1: coords.x, y1: coords.y, x2: coords.x, y2: coords.y });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (isPanningRef.current) {
+      setPan({ x: e.clientX - panStartRef.current.x, y: e.clientY - panStartRef.current.y });
+      return;
+    }
+
+    const c = getTileCoords(e);
+    setHoverTile(c ? { x: c.x, y: c.y } : null);
+    if (dragRect && c) {
+      setDragRect({ ...dragRect, x2: c.x, y2: c.y });
+    }
+  };
+
+  const handleMouseUp = () => {
+    if (isPanningRef.current) {
+      isPanningRef.current = false;
+      return;
+    }
+    if (dragRect && activeTool !== 'select') {
+      applyToolRect(stateRef.current, dragRect.x1, dragRect.y1, dragRect.x2, dragRect.y2, activeTool);
+      setDragRect(null);
+      setUiTick((t) => t + 1);
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.15 : -0.15;
+    setZoom((z) => Math.max(0.75, Math.min(3.0, Number((z + delta).toFixed(2)))));
   };
 
   const handleAssignJob = (id: string, job: JobType) => {
@@ -110,6 +161,8 @@ export default function App() {
   const handleNewWorld = () => {
     stateRef.current = generateWorld();
     setSelectedVillagerId(stateRef.current.villagers[0]?.id ?? null);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
     setUiTick((t) => t + 1);
   };
 
@@ -137,25 +190,67 @@ export default function App() {
         />
 
         {/* Center Canvas Viewport */}
-        <main className="flex-1 bg-stone-950 flex items-center justify-center p-3 overflow-auto relative">
-          <div className="border border-stone-800 rounded-lg overflow-hidden shadow-2xl bg-black">
+        <main
+          onWheel={handleWheel}
+          onContextMenu={(e) => e.preventDefault()}
+          className="flex-1 bg-stone-950 flex items-center justify-center p-3 overflow-hidden relative"
+        >
+          <div
+            className="border border-stone-800 rounded-lg overflow-hidden shadow-2xl bg-black transition-transform duration-75"
+            style={{
+              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              transformOrigin: 'center center',
+            }}
+          >
             <canvas
               ref={canvasRef}
               width={state.width * TILE_SIZE}
               height={state.height * TILE_SIZE}
-              onClick={handleCanvasClick}
-              onMouseMove={(e) => {
-                const c = getTileCoords(e);
-                setHoverTile(c ? { x: c.x, y: c.y } : null);
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={() => {
+                setHoverTile(null);
+                isPanningRef.current = false;
               }}
-              onMouseLeave={() => setHoverTile(null)}
               className="max-w-full max-h-[calc(100vh-5rem)] w-auto h-auto block cursor-crosshair"
               style={{ imageRendering: 'pixelated' }}
             />
           </div>
 
           <div className="absolute bottom-4 left-4 bg-stone-900/90 border border-stone-800 rounded px-2.5 py-1 text-[11px] text-stone-400 pointer-events-none">
-            Tool: <strong className="text-amber-300 capitalize">{activeTool}</strong> · Click a villager to inspect Worldview, Keepsake & Rumors
+            Tool: <strong className="text-amber-300 capitalize">{activeTool}</strong> · Drag to box-select · Scroll to zoom · Drag ground/right-click to pan
+          </div>
+
+          {/* Zoom Controls */}
+          <div className="absolute bottom-4 right-4 flex items-center gap-1 bg-stone-900/95 border border-stone-800 rounded-md p-1 text-xs shadow-lg">
+            <button
+              onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+              className="p-1.5 rounded hover:bg-stone-800 text-stone-300"
+              title="Zoom Out"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <span className="px-1.5 font-mono text-[11px] text-stone-300 min-w-[3rem] text-center">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              onClick={() => setZoom((z) => Math.min(3.0, Number((z + 0.25).toFixed(2))))}
+              className="p-1.5 rounded hover:bg-stone-800 text-stone-300"
+              title="Zoom In"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+              className="p-1.5 rounded hover:bg-stone-800 text-stone-300"
+              title="Reset View"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
           </div>
         </main>
 

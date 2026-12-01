@@ -231,7 +231,6 @@ export function SocietyPanel({
                       <option value="woodcutter">Woodcutter</option>
                       <option value="builder">Builder</option>
                       <option value="hunter">Hunter</option>
-                      <option value="chronicler">Chronicler</option>
                     </select>
                   </div>
                 </div>

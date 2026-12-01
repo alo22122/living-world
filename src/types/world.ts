@@ -1,4 +1,4 @@
-export type JobType = 'forager' | 'woodcutter' | 'builder' | 'hunter' | 'chronicler';
+export type JobType = 'forager' | 'woodcutter' | 'builder' | 'hunter';
 
 export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
 
@@ -53,7 +53,6 @@ export type DreamType =
   | 'grand_hall'
   | 'elder'
   | 'master_hunter'
-  | 'great_chronicle'
   | 'sacred_grove';
 
 export type TemperamentType =

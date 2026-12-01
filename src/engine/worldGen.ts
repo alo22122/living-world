@@ -66,7 +66,7 @@ const CLOAK_COLORS = ['#44403c', '#365314', '#1e3a8a', '#581c87', '#881337', '#2
 const HAIR_STYLES: VillagerAppearance['hairStyle'][] = ['short', 'long', 'braid', 'bald', 'mohawk'];
 const TEMPERAMENTS: TemperamentType[] = ['Stoic', 'Mercurial', 'Gentle', 'Fierce', 'Curious', 'Suspicious'];
 const FEARS: FearType[] = ['darkness', 'fire', 'wolves', 'isolation'];
-const DREAMS: DreamType[] = ['grand_hall', 'elder', 'master_hunter', 'great_chronicle', 'sacred_grove'];
+const DREAMS: DreamType[] = ['grand_hall', 'elder', 'master_hunter', 'sacred_grove'];
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -270,14 +270,14 @@ export function generateWorld(): WorldState {
   const jobs: JobType[] = [
     'forager',
     'forager',
+    'forager',
+    'woodcutter',
     'woodcutter',
     'woodcutter',
     'builder',
     'builder',
     'hunter',
     'hunter',
-    'chronicler',
-    'chronicler',
   ];
 
   const keepsakes: Keepsake[] = [];
@@ -303,7 +303,6 @@ export function generateWorld(): WorldState {
       woodcutter: randInt(2, 6),
       builder: randInt(2, 6),
       hunter: randInt(2, 6),
-      chronicler: randInt(2, 6),
     };
     skills[job] = randInt(7, 12);
 

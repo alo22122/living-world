@@ -311,7 +311,8 @@ export function renderWorld(
   state: WorldState,
   selectedVillagerId: string | null,
   hoverTile: { x: number; y: number } | null,
-  tick: number
+  tick: number,
+  dragRect: { x1: number; y1: number; x2: number; y2: number } | null = null
 ) {
   ctx.imageSmoothingEnabled = false;
   const wPx = state.width * TILE_SIZE;
@@ -394,8 +395,23 @@ export function renderWorld(
     .map((s) => ({ x: s.x, y: s.y }));
   applyLightingAndWeather(ctx, wPx, hPx, state.timeOfDay, state.weather, campfires, tick);
 
-  // 7. Hover Cursor
-  if (hoverTile) {
+  // 7. Drag-to-Square Selection Preview
+  if (dragRect) {
+    const minX = Math.min(dragRect.x1, dragRect.x2);
+    const maxX = Math.max(dragRect.x1, dragRect.x2);
+    const minY = Math.min(dragRect.y1, dragRect.y2);
+    const maxY = Math.max(dragRect.y1, dragRect.y2);
+    const rx = minX * TILE_SIZE;
+    const ry = minY * TILE_SIZE;
+    const rw = (maxX - minX + 1) * TILE_SIZE;
+    const rh = (maxY - minY + 1) * TILE_SIZE;
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(rx + 1, ry + 1, rw - 2, rh - 2);
+  } else if (hoverTile) {
+    // 8. Hover Cursor
     ctx.strokeStyle = 'rgba(255,255,255,0.7)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(hoverTile.x * TILE_SIZE + 1, hoverTile.y * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
